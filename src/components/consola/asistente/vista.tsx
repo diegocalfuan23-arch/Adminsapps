@@ -103,7 +103,7 @@ export function AsistenteVista({
   const [esperando, setEsperando] = useState(false);
   const [errorPrueba, setErrorPrueba] = useState<string | null>(null);
   const [ventana, setVentana] = useState<"indicaciones" | "ajustes" | "conocimiento" | "subir" | null>(null);
-  const [enRevision, setEnRevision] = useState<string | null>(null);
+  const [fichaId, setFichaId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pendiente, iniciar] = useTransition();
@@ -113,7 +113,9 @@ export function AsistenteVista({
 
   const comite = comites.find((c) => c.id === comiteId) ?? comites[0];
   const delComite = comite ? (comite.propuesta ?? comite.aprobadas) : "";
-  const revisando = porRevisar.find((c) => c.id === enRevision);
+  /** El comité cuyas indicaciones se están mirando. */
+  const ficha = comites.find((c) => c.id === fichaId);
+  const suyas = ficha ? lineas(ficha.propuesta ?? ficha.aprobadas) : [];
   const cambios = contarCambios(ajustes, publicados);
   const datos = panorama.periodos[periodo];
   const { antes, frase, boton } = PERIODOS[periodo];
@@ -211,16 +213,20 @@ export function AsistenteVista({
     iniciar(async () => {
       const r = await revisarInstrucciones({ aprId: c.id, decision, propuesta });
       if (!r.ok) return setError(r.error);
-      setEnRevision(null);
+      setFichaId(null);
       aviso(decision === "aprobar" ? "Indicaciones aprobadas" : "Se pidió corrección a la directiva");
     });
   }
 
-  function elegirComite(c: ComiteAsistente) {
+  function verComite(c: ComiteAsistente) {
     setError(null);
-    if (c.propuesta !== null) return setEnRevision(c.id);
+    setFichaId(c.id);
+  }
+
+  function probarCon(c: ComiteAsistente) {
     if (c.id !== comiteId) reiniciarPrueba();
     setComiteId(c.id);
+    setFichaId(null);
     cambiarModo("probar");
   }
 
@@ -229,7 +235,7 @@ export function AsistenteVista({
       ? [
           { icono: FileText, texto: "Resumir el día", onClick: () => resumirElDia("Resúmeme el día") },
           { icono: Plus, texto: "Crear indicación", onClick: () => setMensaje("A partir de ahora, ") },
-          { icono: ListChecks, texto: "Revisar comités", onClick: () => (porRevisar[0] ? elegirComite(porRevisar[0]) : aviso("No hay comités por revisar")) },
+          { icono: ListChecks, texto: "Revisar comités", onClick: () => (porRevisar[0] ? verComite(porRevisar[0]) : aviso("No hay comités por revisar")) },
           { icono: Upload, texto: "Subir documento", onClick: () => setVentana("subir") },
         ]
       : PREGUNTAS.map(([icono, texto]) => ({
@@ -297,7 +303,7 @@ export function AsistenteVista({
         </button>
       </header>
 
-      {error && !revisando && (
+      {error && !ficha && (
         <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-[13px] text-red-700">
           {error}
         </p>
@@ -395,7 +401,7 @@ export function AsistenteVista({
           actividad={panorama.actividad}
           periodo={boton}
           cuando={frase}
-          onComite={elegirComite}
+          onComite={verComite}
           onIndicaciones={() => setVentana("indicaciones")}
           onSugerencia={() => dictarIndicacion("Si un socio quiere repactar, dile que lo evalúa la directiva y pídele su RUT.")}
         />
@@ -468,28 +474,48 @@ export function AsistenteVista({
         </Ventana>
       )}
 
-      {revisando && (
-        <Ventana titulo={revisando.nombre} detalle={`Indicaciones de la directiva${revisando.editado ? ` · ${revisando.editado}` : ""}`} onCerrar={() => setEnRevision(null)}>
-          <ol className="min-h-0 space-y-2 overflow-y-auto p-5">
-            {lineas(revisando.propuesta ?? "").map((t, i) => (
-              <li key={i} className="flex gap-3 rounded-xl bg-[#F7F6FB] px-3.5 py-3 text-[13.5px]">
-                <span className="text-[#A3A0B8] tabular-nums">{i + 1}</span>
-                <span className="min-w-0 break-words">{t}</span>
-              </li>
-            ))}
-          </ol>
+      {ficha && (
+        <Ventana
+          titulo={ficha.nombre}
+          detalle={
+            suyas.length
+              ? `${ficha.propuesta !== null ? "Por revisar" : "Indicaciones vigentes"}${ficha.editado ? ` · ${ficha.editado}` : ""}`
+              : "Solo usa las indicaciones generales"
+          }
+          onCerrar={() => setFichaId(null)}
+        >
+          {suyas.length ? (
+            <ol className="min-h-0 space-y-2 overflow-y-auto p-5">
+              {suyas.map((texto, i) => (
+                <li key={i} className="flex gap-3 rounded-xl bg-[#F7F6FB] px-3.5 py-3 text-[13.5px]">
+                  <span className="text-[#A3A0B8] tabular-nums">{i + 1}</span>
+                  <span className="min-w-0 break-words">{texto}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="p-8 text-center text-[13px] text-[#A3A0B8]">Sin indicaciones propias</p>
+          )}
           {error && (
             <p role="alert" className="mx-5 mb-3 rounded-xl bg-red-50 px-4 py-3 text-[13px] text-red-700">
               {error}
             </p>
           )}
-          <div className="flex justify-end gap-2 border-t border-[#F0EEF8] px-5 py-4">
-            <button type="button" disabled={pendiente} onClick={() => revisar(revisando, "cambios")} className="h-10 rounded-xl border border-[#E2DEF2] px-4 text-[13.5px] font-semibold disabled:opacity-50">
-              Pedir cambios
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[#F0EEF8] px-5 py-4">
+            <button type="button" onClick={() => probarCon(ficha)} className="mr-auto inline-flex h-10 items-center gap-2 rounded-xl px-2 text-[13.5px] font-semibold text-[#3A0CE3] hover:bg-[#F1EEFF]">
+              <MessageSquare className="size-4" />
+              Probar como socio
             </button>
-            <button type="button" disabled={pendiente} onClick={() => revisar(revisando, "aprobar")} className="h-10 rounded-xl bg-[#3A0CE3] px-5 text-[13.5px] font-semibold text-white disabled:opacity-50">
-              Aprobar
-            </button>
+            {ficha.propuesta !== null && (
+              <>
+                <button type="button" disabled={pendiente} onClick={() => revisar(ficha, "cambios")} className="h-10 rounded-xl border border-[#E2DEF2] px-4 text-[13.5px] font-semibold disabled:opacity-50">
+                  Pedir cambios
+                </button>
+                <button type="button" disabled={pendiente} onClick={() => revisar(ficha, "aprobar")} className="h-10 rounded-xl bg-[#3A0CE3] px-5 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                  Aprobar
+                </button>
+              </>
+            )}
           </div>
         </Ventana>
       )}
