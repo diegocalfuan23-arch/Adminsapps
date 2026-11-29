@@ -105,7 +105,8 @@ export function Chat({
       className={cn(
         CARTA,
         "flex flex-col overflow-hidden",
-        completo ? "fixed inset-0 z-40 rounded-none" : "relative xl:h-[calc(100vh-288px)] xl:min-h-[520px]"
+        // El alto mínimo deja entera la columna de la derecha.
+        completo ? "fixed inset-0 z-40 rounded-none" : "relative lg:min-h-[584px] xl:h-[calc(100vh-288px)]"
       )}
     >
       <div aria-hidden className="pointer-events-none absolute -top-10 -right-10 size-72 rounded-full bg-[radial-gradient(circle,#E3DCFF_0%,transparent_70%)]" />
@@ -184,17 +185,18 @@ export function Chat({
           )}
         </div>
 
-        <div className="pointer-events-none absolute top-1 right-6 hidden flex-col items-center lg:flex">
+        {/* Identidad y herramientas en una sola columna: si la barra se sale, la caja de texto le tapa los clics. */}
+        <div className="pointer-events-none absolute top-1 right-6 hidden w-[180px] flex-col items-center lg:flex">
           <Orbe lado={112} />
           <p className="mt-3 text-[17px] font-semibold">Asistente de socios</p>
           <p className="text-[12.5px] text-[#8D89A6]">WhatsApp · Portal web</p>
-        </div>
-        <div className="absolute top-[230px] right-8 hidden flex-col gap-1 rounded-full border border-[#E4DEFF] bg-white p-1.5 shadow-[0_10px_30px_-10px_rgba(58,12,227,0.35)] lg:flex">
-          {herramientas.map((h) => (
-            <button key={h.texto} type="button" onClick={h.onClick} title={h.texto} aria-label={h.texto} className="grid size-10 place-items-center rounded-full text-[#3F3B58] transition hover:bg-[#F1EEFF] hover:text-[#3A0CE3]">
-              <h.icono className="size-[18px]" />
-            </button>
-          ))}
+          <div className="pointer-events-auto mt-4 flex flex-col gap-1 rounded-full border border-[#E4DEFF] bg-white p-1.5 shadow-[0_10px_30px_-10px_rgba(58,12,227,0.35)] [@media(min-height:940px)]:mt-12">
+            {herramientas.map((h) => (
+              <button key={h.texto} type="button" onClick={h.onClick} title={h.texto} aria-label={h.texto} className="grid size-10 place-items-center rounded-full text-[#3F3B58] transition hover:bg-[#F1EEFF] hover:text-[#3A0CE3]">
+                <h.icono className="size-[18px]" />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
