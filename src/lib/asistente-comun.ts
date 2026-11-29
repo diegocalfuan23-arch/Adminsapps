@@ -63,3 +63,36 @@ export type Documento = {
 };
 
 export type Mensaje = { rol: "user" | "assistant"; texto: string };
+
+export type Categoria = "Estilo" | "Aclaración" | "Derivación" | "Seguridad";
+
+/** La categoría se deduce del texto: Facilapr solo guarda la indicación y si está encendida. */
+export function categoria(texto: string): Categoria {
+  if (/deriv|directiva|persona(?!l)/i.test(texto)) return "Derivación";
+  if (/\brut\b|pregunt|confirm/i.test(texto)) return "Aclaración";
+  if (/nunca|no (entregu|compart|promet|digas)/i.test(texto)) return "Seguridad";
+  return "Estilo";
+}
+
+export type Periodo = "hoy" | "7" | "30";
+
+export type Cifras = {
+  /** Socios que escribieron; `whatsapp` son los que lo hicieron por ahí. */
+  atendidos: number;
+  whatsapp: number;
+  /** Contestados por la IA sin pasar a la directiva. */
+  resueltos: number;
+  derivados: number;
+  /** Mediana, en segundos. Null sin respuestas. */
+  respuesta: number | null;
+};
+
+export type Actividad = { tipo: "resuelta" | "derivada" | "documento" | "indicaciones"; texto: string; hace: string };
+
+export type Panorama = {
+  periodos: Record<Periodo, { actual: Cifras; anterior: Cifras; temas: { tema: string; pct: number }[]; repactar: number }>;
+  canales: { comites: number; conWhatsapp: number; conPortal: number; sinWhatsapp: string[] };
+  /** Comités que cambiaron hoy sus indicaciones. */
+  ajustaronHoy: number;
+  actividad: Actividad[];
+};

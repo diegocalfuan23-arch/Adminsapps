@@ -1,28 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Globe, Lock, Plus } from "lucide-react";
-import { Cabecera, CAMPO, ETIQUETA, Interruptor, Plegable } from "@/components/consola/asistente/piezas";
-import { MAXIMO_INSTRUCCIONES, MAXIMO_NOMBRE, MAXIMO_REGLA, MAXIMO_REGLAS, REGLA_FIJA, TEMAS, TONOS, type Ajustes } from "@/lib/asistente-comun";
+import { Check, Plus } from "lucide-react";
+import { CAMPO, ETIQUETA, Plegable } from "@/components/consola/asistente/piezas";
+import { MAXIMO_INSTRUCCIONES, MAXIMO_NOMBRE, TEMAS, TONOS, type Ajustes } from "@/lib/asistente-comun";
 import { cn } from "@/lib/utils";
 
-/** La base general: lo que todos los asistentes saben y respetan. */
+/** Cómo se presenta el asistente en todos los comités y de qué temas habla. */
 export function CapaGeneral({ ajustes, onCambiar }: { ajustes: Ajustes; onCambiar: (parte: Partial<Ajustes>) => void }) {
-  const [abierto, setAbierto] = useState<"reglas" | "temas" | null>(null);
-  const [nueva, setNueva] = useState<string | null>(null);
-  const alternar = (v: "reglas" | "temas") => setAbierto(abierto === v ? null : v);
-  const activas = 1 + ajustes.reglas.filter((r) => r.activa).length;
-
-  function agregar() {
-    const texto = nueva?.trim();
-    if (texto) onCambiar({ reglas: [...ajustes.reglas, { id: `c-${Date.now().toString(36)}`, texto, activa: true }] });
-    setNueva(null);
-  }
+  const [abierto, setAbierto] = useState(false);
 
   return (
     <div>
-      <Cabecera icono={Globe} titulo="Base general" />
-
       <div className="space-y-5 px-5 py-5 sm:px-8 md:space-y-7 md:py-6">
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <label className="block">
@@ -61,47 +50,7 @@ export function CapaGeneral({ ajustes, onCambiar }: { ajustes: Ajustes; onCambia
         </div>
 
         <div>
-          <Plegable titulo="Reglas" resumen={`${activas} activas`} abierto={abierto === "reglas"} onAbrir={() => alternar("reglas")}>
-            <ul className="mt-2 divide-y divide-[#F0EEF8] rounded-2xl ring-1 ring-[#EEEBF6]">
-              <li className="flex items-center gap-3 px-4 py-2.5">
-                <span className="min-w-0 flex-1 text-[13.5px]">{REGLA_FIJA}</span>
-                <Lock className="size-3.5 shrink-0 text-[#B4B0C8]" aria-label="Regla fija" />
-                <Interruptor on disabled nombre={REGLA_FIJA} />
-              </li>
-              {ajustes.reglas.map((r) => (
-                <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1 text-[13.5px] break-words">{r.texto}</span>
-                  <Interruptor on={r.activa} nombre={r.texto} onChange={() => onCambiar({ reglas: ajustes.reglas.map((x) => (x.id === r.id ? { ...x, activa: !x.activa } : x)) })} />
-                </li>
-              ))}
-            </ul>
-            {nueva !== null ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  agregar();
-                }}
-                className="mt-2 flex gap-2"
-              >
-                <input autoFocus value={nueva} maxLength={MAXIMO_REGLA} onChange={(e) => setNueva(e.target.value)} aria-label="Nueva regla" className={cn(CAMPO, "h-9")} />
-                <button className="h-9 shrink-0 rounded-xl bg-[#110C2E] px-3.5 text-[12.5px] font-semibold text-white">Agregar</button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                disabled={ajustes.reglas.length >= MAXIMO_REGLAS}
-                onClick={() => setNueva("")}
-                className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-[#3A0CE3] hover:bg-[#F0ECFF] disabled:opacity-40"
-              >
-                <Plus className="size-3.5" />
-                Agregar regla
-              </button>
-            )}
-          </Plegable>
-        </div>
-
-        <div>
-          <Plegable titulo="Temas" resumen={`${TEMAS.length - ajustes.temasApagados.length} de ${TEMAS.length}`} abierto={abierto === "temas"} onAbrir={() => alternar("temas")}>
+          <Plegable titulo="Temas" resumen={`${TEMAS.length - ajustes.temasApagados.length} de ${TEMAS.length}`} abierto={abierto} onAbrir={() => setAbierto(!abierto)}>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {TEMAS.map((t) => {
                 const on = !ajustes.temasApagados.includes(t);

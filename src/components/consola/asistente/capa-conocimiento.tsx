@@ -3,15 +3,25 @@
 import { useState, useTransition } from "react";
 import { BookOpen, FileText, Link2, Trash2, Upload, type LucideIcon } from "lucide-react";
 import { borrarDocumento, subirDocumento } from "@/app/(panel)/facilapr/acciones";
-import { Cabecera, CAMPO } from "@/components/consola/asistente/piezas";
+import { CAMPO } from "@/components/consola/asistente/piezas";
 import { MAXIMO_ARCHIVO, type ComiteAsistente, type Documento } from "@/lib/asistente-comun";
 import { cn } from "@/lib/utils";
 
 const ICONO: Record<Documento["tipo"], LucideIcon> = { PDF: FileText, Texto: BookOpen, Enlace: Link2 };
 
 /** Los documentos que el asistente consulta para responder. Subir y quitar se aplica al tiro. */
-export function CapaConocimiento({ documentos, comites, aviso }: { documentos: Documento[]; comites: ComiteAsistente[]; aviso: (t: string) => void }) {
-  const [subiendo, setSubiendo] = useState(false);
+export function CapaConocimiento({
+  documentos,
+  comites,
+  aviso,
+  abrirSubida,
+}: {
+  documentos: Documento[];
+  comites: ComiteAsistente[];
+  aviso: (t: string) => void;
+  abrirSubida?: boolean;
+}) {
+  const [subiendo, setSubiendo] = useState(Boolean(abrirSubida));
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
   const alcance = (id: string | null) => (id ? (comites.find((c) => c.id === id)?.nombre ?? "Comité eliminado") : "Todos los comités");
@@ -43,7 +53,7 @@ export function CapaConocimiento({ documentos, comites, aviso }: { documentos: D
 
   return (
     <div>
-      <Cabecera icono={BookOpen} titulo="Conocimiento">
+      <div className="flex justify-end px-6 py-3 sm:px-8">
         <button
           type="button"
           onClick={() => {
@@ -56,7 +66,7 @@ export function CapaConocimiento({ documentos, comites, aviso }: { documentos: D
           <Upload className="size-4" />
           Subir
         </button>
-      </Cabecera>
+      </div>
 
       {subiendo && (
         // onSubmit y no `action`: así, si falla, no se borra lo elegido.

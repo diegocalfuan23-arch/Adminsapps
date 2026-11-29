@@ -1,5 +1,28 @@
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import type { Categoria } from "@/lib/asistente-comun";
 import { cn } from "@/lib/utils";
+
+export const CARTA = "rounded-[24px] border border-[#ECEAF3] bg-white shadow-[0_1px_2px_rgba(20,16,50,0.03),0_8px_24px_-12px_rgba(20,16,50,0.08)]";
+
+export const COLOR_CATEGORIA: Record<Categoria, string> = { Estilo: "#7A5CFF", Aclaración: "#0EA5E9", Derivación: "#F59E0B", Seguridad: "#10B981" };
+
+/** Las instrucciones de un comité, una por línea y sin la viñeta que traigan. */
+export const lineas = (texto: string) =>
+  texto
+    .split("\n")
+    .map((l) => l.trim().replace(/^(\d+[.)]|[-•*])\s+/, ""))
+    .filter(Boolean);
+
+/** La esfera que representa al asistente. */
+export function Orbe({ lado }: { lado: number }) {
+  return (
+    <span aria-hidden className="relative block shrink-0 overflow-hidden rounded-full shadow-[0_14px_34px_-12px_rgba(58,12,227,0.55)]" style={{ width: lado, height: lado }}>
+      <span className="absolute inset-0 bg-[conic-gradient(from_210deg,#3A0CE3,#8F7BFF,#C9BEFF,#FFC9A8,#8F7BFF,#3A0CE3)]" />
+      <span className="absolute inset-[18%] rounded-full bg-white/30 blur-md" />
+      <span className="absolute top-[16%] left-[22%] h-[30%] w-[40%] rounded-full bg-white/50 blur-sm" />
+    </span>
+  );
+}
 
 export const CAMPO =
   "w-full rounded-xl border border-[#E2DEF2] bg-white px-3.5 text-[13.5px] outline-none transition placeholder:text-[#B4B0C8] focus:border-[#3A0CE3] focus:ring-4 focus:ring-[#3A0CE3]/10";
@@ -35,18 +58,3 @@ export function Plegable({ titulo, resumen, abierto, onAbrir, children }: { titu
   );
 }
 
-/** El encabezado de cada capa: ícono, título, un detalle opcional y lo que haya a la derecha. */
-export function Cabecera({ icono: Icono, titulo, detalle, children }: { icono: LucideIcon; titulo: string; detalle?: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-[#F0EEF8] px-6 py-5 sm:px-8">
-      <span className="grid size-10 place-items-center rounded-xl bg-[#F1EEFF] text-[#3A0CE3]">
-        <Icono className="size-5" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[17px] font-semibold">{titulo}</h2>
-        {detalle && <p className="text-[12.5px] text-[#8D89A6]">{detalle}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
