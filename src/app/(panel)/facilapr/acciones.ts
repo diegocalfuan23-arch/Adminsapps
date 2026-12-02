@@ -140,6 +140,26 @@ export async function cambiarPlanComite(
   return { ok: true };
 }
 
+/**
+ * Borra un comité entero. La escritura la hace Facilapr, que exige la dirección (o el nombre) como confirmación,
+ * no deja borrar el comité de demostración ni uno con boletas electrónicas reales.
+ */
+export async function borrarComiteFacilapr(
+  aprId: string,
+  confirmacion: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sesion = await auth.api.getSession({ headers: await headers() });
+  if (!sesion) return { ok: false, error: "Sin sesión." };
+
+  const r = await llamarFacilapr<{ nombre: string }>("/api/interno/borrar-comite", { aprId, confirmacion });
+  if (!r.ok) return { ok: false, error: r.error };
+
+  revalidatePath("/facilapr/comites");
+  revalidatePath("/facilapr/direcciones");
+  revalidatePath("/facilapr");
+  return { ok: true };
+}
+
 export type FilaLecturaVista = {
   linea: number;
   referencia: string;

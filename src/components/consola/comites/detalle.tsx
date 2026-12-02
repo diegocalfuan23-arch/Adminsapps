@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
 import { SelectorPlanComite } from "@/components/selector-plan-comite";
+import { BorrarComite } from "@/components/consola/comites/borrar-comite";
 import { corto, GRUPO, grupoDe, haceDias, iniciales, nombrePlan, PLAN_CHIP } from "@/components/consola/comites/comun";
 import type { ComiteDetalle } from "@/lib/comites-consola";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,9 @@ export function Detalle({ comite: c, onCerrar }: { comite: ComiteDetalle; onCerr
                     Cambiar plan
                   </button>
                 )}
+              </div>
+              <div className="mt-3">
+                <BorrarComite aprId={c.id} slug={c.slug} nombre={c.nombre} onBorrado={onCerrar} />
               </div>
             </div>
           </div>
