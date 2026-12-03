@@ -307,7 +307,7 @@ function ModalRespuesta({
         </label>
 
         <p className="mt-2 text-[0.75rem] text-black/45 dark:text-white/45">
-          Sale desde hola@facilapr.cl. Al enviarse, la consulta queda como respondida.
+          Sale desde contacto@facilapr.cl. Al enviarse, la consulta queda como respondida.
         </p>
 
         {error && (
