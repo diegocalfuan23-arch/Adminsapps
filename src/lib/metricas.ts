@@ -422,6 +422,8 @@ export type ConsultaFacilagua = {
   nombre: string;
   apr: string;
   contacto: string;
+  /** Teléfono aparte del correo (E.164); null en las consultas anteriores al 04-12-2026. */
+  telefono: string | null;
   mensaje: string | null;
   origen: string | null;
   estado: "NUEVA" | "RESPONDIDA" | "DESCARTADA";
@@ -436,6 +438,7 @@ export async function consultasFacilagua(): Promise<ConsultaFacilagua[]> {
     nombre: string;
     apr: string;
     contacto: string;
+    telefono: string | null;
     mensaje: string | null;
     origen: string | null;
     estado: "NUEVA" | "RESPONDIDA" | "DESCARTADA";
@@ -443,8 +446,9 @@ export async function consultasFacilagua(): Promise<ConsultaFacilagua[]> {
     createdAt: string;
   }>(
     dbFacilagua,
-    `select id, nombre, apr, contacto, mensaje, origen, estado, notas, "createdAt"
-     from "Consulta"
+    // to_jsonb: la columna telefono puede no existir todavía en la base; así la consulta no falla.
+    `select id, nombre, apr, contacto, to_jsonb(c)->>'telefono' as telefono, mensaje, origen, estado, notas, "createdAt"
+     from "Consulta" c
      order by "createdAt" desc
      limit 100`
   );

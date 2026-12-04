@@ -95,8 +95,13 @@ export function ListaConsultas({
                 </span>
               </div>
 
-              <div className="font-mono text-[0.85rem] text-black/70 dark:text-white/70">
-                {c.contacto}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.85rem] text-black/70 dark:text-white/70">
+                <span>{c.contacto}</span>
+                {c.telefono && (
+                  <a href={`https://wa.me/${c.telefono.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    {c.telefono}
+                  </a>
+                )}
               </div>
 
               {c.mensaje && (
