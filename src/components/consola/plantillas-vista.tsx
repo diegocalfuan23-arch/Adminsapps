@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { Braces, Loader2, Plus, RefreshCw } from "lucide-react";
 import { TARJETA } from "@/components/consola/piezas";
-import { plantillasFacilapr, type DatosPlantillas } from "@/app/(panel)/facilapr/plantillas/acciones";
+import { plantillasFacilapr, type DatosPlantillas, type NuevaPlantilla } from "@/app/(panel)/facilapr/plantillas/acciones";
 import { cn } from "@/lib/utils";
+
+const CAMPO = "w-full rounded-xl border border-[#E7E4F3] bg-white px-4 py-2 text-[14px] outline-none focus:border-[#3A0CE3]";
+
+/** Las variables {{n}} del texto, en orden y sin repetir. */
+const variablesDe = (texto: string) => [...new Set([...texto.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
 
 const ESTADO: Record<string, { texto: string; chip: string }> = {
   APPROVED: { texto: "Aprobada", chip: "bg-emerald-50 text-emerald-700" },
@@ -24,25 +29,141 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
   const faltan = datos.propias.filter((n) => !datos.plantillas.some((p) => p.nombre === n));
   const filas = [...datos.plantillas].sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-  function crear(nombre: string) {
+  const [nueva, setNueva] = useState<NuevaPlantilla>({ nombre: "", categoria: "UTILITY", texto: "", ejemplos: [] });
+  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const vars = variablesDe(nueva.texto);
+
+  function pedir(clave: string, pedido: Parameters<typeof plantillasFacilapr>[0], alTerminar?: () => void) {
     setError(null);
-    setCreando(nombre);
+    setCreando(clave);
     iniciar(async () => {
-      const r = await plantillasFacilapr(nombre);
-      if (r.ok) setDatos(r.datos);
-      else setError(r.error);
+      const r = await plantillasFacilapr(pedido);
+      if (r.ok) {
+        setDatos(r.datos);
+        alTerminar?.();
+      } else setError(r.error);
       setCreando(null);
     });
   }
 
+  const crear = (nombre: string) => pedir(nombre, { crear: nombre });
+
+  /** Pone la siguiente variable donde está el cursor. */
+  function agregarVariable() {
+    const n = (vars.at(-1) ?? 0) + 1;
+    const el = textoRef.current;
+    const i = el?.selectionStart ?? nueva.texto.length;
+    const texto = `${nueva.texto.slice(0, i)}{{${n}}}${nueva.texto.slice(el?.selectionEnd ?? i)}`;
+    setNueva({ ...nueva, texto });
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(i + `{{${n}}}`.length, i + `{{${n}}}`.length);
+    });
+  }
+
+  function crearNueva(e: React.FormEvent) {
+    e.preventDefault();
+    pedir("__nueva", { nueva: { ...nueva, ejemplos: vars.map((_, k) => nueva.ejemplos[k] ?? "") } }, () =>
+      setNueva({ nombre: "", categoria: "UTILITY", texto: "", ejemplos: [] })
+    );
+  }
+
   return (
     <>
-      <header>
-        <h1 className="text-[28px] font-semibold tracking-[-0.025em] sm:text-[32px]">Plantillas</h1>
-        <p className="text-[14.5px] text-[#8D89A6]">WhatsApp del número de Facilapr</p>
+      <header className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-[-0.025em] sm:text-[32px]">Plantillas</h1>
+          <p className="text-[14.5px] text-[#8D89A6]">WhatsApp del número de Facilapr</p>
+        </div>
+        <button
+          type="button"
+          disabled={pendiente}
+          onClick={() => pedir("__actualizar", {})}
+          className="inline-flex items-center gap-2 rounded-xl border border-[#E7E4F3] bg-white px-4 py-2 text-[13.5px] font-medium disabled:opacity-60"
+        >
+          <RefreshCw className={cn("size-4", creando === "__actualizar" && "animate-spin")} />
+          Actualizar
+        </button>
       </header>
 
       {error && <p className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+
+      <form onSubmit={crearNueva} className={cn(TARJETA, "mt-6 flex flex-col gap-4 p-6")}>
+        <h2 className="text-[17px] font-semibold tracking-tight">Nueva plantilla</h2>
+        <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+          <input
+            required
+            value={nueva.nombre}
+            onChange={(e) => setNueva({ ...nueva, nombre: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })}
+            placeholder="nombre_de_plantilla"
+            className={cn(CAMPO, "font-mono")}
+          />
+          <div className="flex rounded-xl bg-[#F5F4FA] p-1 text-[13.5px]">
+            {(
+              [
+                ["UTILITY", "Utilidad"],
+                ["MARKETING", "Marketing"],
+              ] as const
+            ).map(([valor, texto]) => (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => setNueva({ ...nueva, categoria: valor })}
+                className={cn("rounded-lg px-4 py-1", nueva.categoria === valor ? "bg-white font-medium text-[#3A0CE3] shadow-sm" : "text-[#6E6A86]")}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <textarea
+            ref={textoRef}
+            required
+            rows={6}
+            maxLength={1024}
+            value={nueva.texto}
+            onChange={(e) => setNueva({ ...nueva, texto: e.target.value })}
+            placeholder="Hola {{1}}, …"
+            className={cn(CAMPO, "resize-y")}
+          />
+          <div className="flex items-center justify-between text-[12.5px] text-[#8D89A6]">
+            <button type="button" onClick={agregarVariable} className="inline-flex items-center gap-1 font-medium text-[#3A0CE3]">
+              <Braces className="size-4" />
+              Variable
+            </button>
+            <span className="tabular-nums">{nueva.texto.length}/1024</span>
+          </div>
+        </div>
+        {vars.length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {vars.map((n, k) => (
+              <label key={n} className="flex items-center gap-2">
+                <span className="w-12 shrink-0 font-mono text-[13px] text-[#8D89A6]">{`{{${n}}}`}</span>
+                <input
+                  required
+                  value={nueva.ejemplos[k] ?? ""}
+                  onChange={(e) => {
+                    const ejemplos = [...nueva.ejemplos];
+                    ejemplos[k] = e.target.value;
+                    setNueva({ ...nueva, ejemplos });
+                  }}
+                  placeholder="Ejemplo"
+                  className={CAMPO}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        <button
+          type="submit"
+          disabled={pendiente}
+          className="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-[#3A0CE3] px-4 py-2 text-[13.5px] font-medium text-white disabled:opacity-60"
+        >
+          {creando === "__nueva" ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+          Crear
+        </button>
+      </form>
 
       {faltan.length > 0 && (
         <section className={cn(TARJETA, "mt-6 p-6")}>
