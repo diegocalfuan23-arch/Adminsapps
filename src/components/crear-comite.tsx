@@ -28,7 +28,10 @@ export function CrearComite({
   conTexto = false,
   texto = "Nuevo comité",
   inicial,
+  claseBoton,
 }: {
+  /** Para que el botón calce con la pantalla donde se usa. */
+  claseBoton?: string;
   urlLogin: string | null;
   /** El texto del botón se ve también en el teléfono. */
   conTexto?: boolean;
@@ -84,7 +87,10 @@ export function CrearComite({
         type="button"
         onClick={() => setAbierto(true)}
         aria-label={texto}
-        className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#110C2E] px-4 text-[14px] font-semibold text-white transition hover:bg-[#241D52] sm:px-5"
+        className={
+          claseBoton ??
+          "inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#110C2E] px-4 text-[14px] font-semibold text-white transition hover:bg-[#241D52] sm:px-5"
+        }
       >
         <Plus className="size-4" aria-hidden />
         <span className={conTexto ? "" : "hidden sm:inline"}>{texto}</span>

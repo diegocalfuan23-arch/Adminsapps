@@ -209,7 +209,7 @@ function Detalle({
         {/* contacto */}
         <div className="flex flex-wrap gap-2 border-b border-[#F0EEF8] px-5 py-4 sm:px-7">
           <button onClick={copiar} className="inline-flex h-9 max-w-full items-center gap-2 rounded-xl bg-[#F6F5FA] px-3 text-[13px] hover:bg-[#EFEDF6]">
-            {correo ? <Mail className="size-3.5 shrink-0 text-[#8D89A6]" /> : <Phone className="size-3.5 shrink-0 text-[#8D89A6]" />}
+            <Mail className="size-3.5 shrink-0 text-[#8D89A6]" />
             <span className="truncate">{c.contacto}</span>
             <Copy className="size-3.5 shrink-0 text-[#A9A6B8]" />
           </button>
@@ -284,13 +284,14 @@ function Detalle({
           </div>
         </div>
       )}
-      {c.estado === "RESPONDIDA" && !c.esComite && (
+      {c.estado === "RESPONDIDA" && socios && !c.esComite && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0EEF8] bg-[#FBFBFD] px-5 py-4 sm:px-7">
           <p className="text-[13.5px] text-[#6E6A86]">¿Decidieron contratar?</p>
           <CrearComite
             urlLogin={urlLogin}
             conTexto
             texto="Crear comité"
+            claseBoton="inline-flex h-10 items-center gap-2 rounded-xl bg-[#110C2E] px-4 text-[13.5px] font-semibold text-white hover:bg-[#241C55]"
             inicial={{ nombre: c.apr, responsable: c.nombre, email: correo ?? "", plan: p?.clave }}
           />
         </div>
