@@ -51,9 +51,14 @@ const inic = (n: string) =>
     .toUpperCase();
 const primer = (n: string) => n.trim().split(/\s+/)[0];
 
-/** Cuántos socios dice tener, si lo escribió en el mensaje («85 socios», «310 arranques»…). */
+/**
+ * Cuántos socios tiene. El campo del formulario de facilapr.cl pregunta «¿Cuántos socios tienen?», así que un número
+ * al comienzo ya es la respuesta («50», «150 aprox.»); si no, se busca «85 socios», «310 arranques»… en el texto.
+ */
 function sociosDe(c: ConsultaFacilagua) {
-  const m = `${c.apr} ${c.mensaje ?? ""}`.match(/(\d[\d.]{0,6})\s*(socios|arranques|usuarios|familias|medidores|viviendas|casas)/i);
+  const m =
+    (c.mensaje ?? "").match(/^\s*(?:unos?\s+|aprox\.?\s+|cerca de\s+)?(\d[\d.]{0,6})(?!\s*[\d/:-])/i) ??
+    `${c.apr} ${c.mensaje ?? ""}`.match(/(\d[\d.]{0,6})\s*(socios|arranques|usuarios|familias|medidores|viviendas|casas)/i);
   const n = m ? Number(m[1].replace(/\./g, "")) : NaN;
   return Number.isFinite(n) && n > 0 ? n : null;
 }
