@@ -429,6 +429,8 @@ export type ConsultaFacilagua = {
   estado: "NUEVA" | "RESPONDIDA" | "DESCARTADA";
   /** Historial de lo hecho con la consulta (respondida, descartada…), con fechas. */
   notas: string | null;
+  /** Ya hay un comité en Facilapr con el mismo nombre que escribió: pasó a ser cliente. */
+  esComite: boolean;
   createdAt: Date;
 };
 
@@ -443,11 +445,14 @@ export async function consultasFacilagua(): Promise<ConsultaFacilagua[]> {
     origen: string | null;
     estado: "NUEVA" | "RESPONDIDA" | "DESCARTADA";
     notas: string | null;
+    esComite: boolean;
     createdAt: string;
   }>(
     dbFacilagua,
     // to_jsonb: la columna telefono puede no existir todavía en la base; así la consulta no falla.
-    `select id, nombre, apr, contacto, to_jsonb(c)->>'telefono' as telefono, mensaje, origen, estado, notas, "createdAt"
+    `select id, nombre, apr, contacto, to_jsonb(c)->>'telefono' as telefono, mensaje, origen, estado, notas,
+       exists (select 1 from "Apr" a where lower(trim(a.nombre)) = lower(trim(c.apr))) as "esComite",
+       "createdAt"
      from "Consulta" c
      order by "createdAt" desc
      limit 100`

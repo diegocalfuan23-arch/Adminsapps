@@ -1,23 +1,16 @@
-import { ListaConsultas } from "@/components/consultas";
+import { ConsultasVista, type PlanCatalogo } from "@/components/consola/consultas-vista";
+import { llamarFacilapr } from "@/lib/facilapr";
 import { consultasFacilagua } from "@/lib/metricas";
 
 export const dynamic = "force-dynamic";
 
+/** El momento de la petición: las fechas relativas («Hace 20 min») se calculan desde aquí, igual en servidor y navegador. */
+const instante = () => Date.now();
+
 export default async function ConsultasPage() {
-  const consultas = await consultasFacilagua();
-  const nuevas = consultas.filter((c) => c.estado === "NUEVA").length;
+  const [consultas, catalogo] = await Promise.all([consultasFacilagua(), llamarFacilapr<{ planes: PlanCatalogo[] }>("/api/interno/planes", {})]);
+  const urlLogin = process.env.FACILAPR_URL ? new URL("/login", process.env.FACILAPR_URL).toString() : null;
 
-  return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Consultas</h1>
-        <p className="mt-1 text-sm text-black/55 dark:text-white/55">
-          Formulario de contacto de facilapr.cl
-          {nuevas > 0 && ` — ${nuevas} sin responder`}.
-        </p>
-      </div>
-
-      <ListaConsultas consultas={consultas} />
-    </div>
-  );
+  // Sin el catálogo de planes la pantalla sigue funcionando: solo no sugiere plan.
+  return <ConsultasVista consultas={consultas} planes={catalogo.ok ? catalogo.datos.planes : []} urlLogin={urlLogin} ahora={instante()} />;
 }

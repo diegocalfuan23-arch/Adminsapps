@@ -23,7 +23,19 @@ const campoClase =
  * Alta manual de un comité y de su administrador. La clave se genera en
  * Facilapr y se muestra UNA sola vez: aquí no se guarda en ninguna parte.
  */
-export function CrearComite({ urlLogin, conTexto = false }: { urlLogin: string | null; /** El texto del botón se ve también en el teléfono. */ conTexto?: boolean }) {
+export function CrearComite({
+  urlLogin,
+  conTexto = false,
+  texto = "Nuevo comité",
+  inicial,
+}: {
+  urlLogin: string | null;
+  /** El texto del botón se ve también en el teléfono. */
+  conTexto?: boolean;
+  texto?: string;
+  /** Datos ya conocidos (por ejemplo, de una consulta) para no escribirlos de nuevo. */
+  inicial?: { nombre?: string; responsable?: string; email?: string; plan?: DatosComite["plan"] };
+}) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState<{ texto: string; campo?: string } | null>(null);
   const [exito, setExito] = useState<Exito | null>(null);
@@ -71,11 +83,11 @@ export function CrearComite({ urlLogin, conTexto = false }: { urlLogin: string |
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        aria-label="Nuevo comité"
+        aria-label={texto}
         className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#110C2E] px-4 text-[14px] font-semibold text-white transition hover:bg-[#241D52] sm:px-5"
       >
         <Plus className="size-4" aria-hidden />
-        <span className={conTexto ? "" : "hidden sm:inline"}>Nuevo comité</span>
+        <span className={conTexto ? "" : "hidden sm:inline"}>{texto}</span>
       </button>
     );
   }
@@ -173,6 +185,7 @@ export function CrearComite({ urlLogin, conTexto = false }: { urlLogin: string |
                 name={c.name}
                 type={"type" in c ? c.type : "text"}
                 placeholder={c.placeholder}
+                defaultValue={c.name === "nombre" || c.name === "responsable" || c.name === "email" ? inicial?.[c.name] : undefined}
                 required
                 aria-invalid={error?.campo === c.name || undefined}
                 className={campoClase}
@@ -182,7 +195,7 @@ export function CrearComite({ urlLogin, conTexto = false }: { urlLogin: string |
 
           <label className="flex flex-col gap-1 text-sm">
             <span className="text-black/65 dark:text-white/65">Plan</span>
-            <select name="plan" defaultValue="BASICO" className={campoClase}>
+            <select name="plan" defaultValue={inicial?.plan ?? "BASICO"} className={campoClase}>
               {PLANES.map((p) => (
                 <option key={p.valor} value={p.valor}>
                   {p.texto}
