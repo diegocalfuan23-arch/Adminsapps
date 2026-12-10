@@ -24,7 +24,7 @@ type Resultado = { ok: true; datos: DatosPlantillas } | { ok: false; error: stri
  * Las plantillas de WhatsApp del número de Facilapr. Con `crear` (una de la lista de Facilapr) o `nueva` (escrita
  * aquí), Facilapr le pide a Meta crearla: el token de Meta queda en Facilapr, nunca pasa por este panel.
  */
-export async function plantillasFacilapr(pedido: { crear?: string; nueva?: NuevaPlantilla; editar?: EdicionPlantilla } = {}): Promise<Resultado> {
+export async function plantillasFacilapr(pedido: { crear?: string; nueva?: NuevaPlantilla; editar?: EdicionPlantilla; eliminar?: { id: string; nombre: string } } = {}): Promise<Resultado> {
   const sesion = await auth.api.getSession({ headers: await headers() });
   if (!sesion) return { ok: false, error: "Sin sesión." };
 

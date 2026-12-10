@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useRef, useState, useTransition } from "react";
-import { Braces, Loader2, Pencil, Plus, RefreshCw } from "lucide-react";
+import { Braces, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { TARJETA } from "@/components/consola/piezas";
 import { plantillasFacilapr, type DatosPlantillas, type NuevaPlantilla } from "@/app/(panel)/facilapr/plantillas/acciones";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,11 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
     e.preventDefault();
     if (!edicion) return;
     pedir("__editar", { editar: { id: edicion.id, texto: edicion.texto, ejemplos: varsEdicion.map((_, k) => edicion.ejemplos[k] ?? "") } }, () => setEdicion(null));
+  }
+
+  function eliminar(p: { id: string; nombre: string; idioma: string }) {
+    if (!confirm(`¿Eliminar ${p.nombre} (${p.idioma})? Los envíos que la usan dejan de salir y Meta no deja reusar el nombre por unas 4 semanas.`)) return;
+    pedir(`__eliminar_${p.id}`, { eliminar: { id: p.id, nombre: p.nombre } }, () => setEdicion(null));
   }
 
   const [nueva, setNueva] = useState<NuevaPlantilla>({ nombre: "", categoria: "UTILITY", texto: "", ejemplos: [] });
@@ -220,6 +225,7 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
                       {p.motivo && <span className="ml-2 text-[12.5px] text-[#8D89A6]">{p.motivo}</span>}
                     </td>
                     <td className="px-6 py-4 text-right">
+                      <span className="inline-flex items-center gap-4">
                       {p.texto && (
                         <button
                           type="button"
@@ -231,6 +237,16 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
                           Editar
                         </button>
                       )}
+                        <button
+                          type="button"
+                          disabled={pendiente}
+                          onClick={() => eliminar(p)}
+                          className="inline-flex items-center gap-1 text-[13.5px] font-medium text-rose-600 disabled:opacity-60"
+                        >
+                          {creando === `__eliminar_${p.id}` ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                          Eliminar
+                        </button>
+                      </span>
                     </td>
                   </tr>
                   {edicion?.id === p.id && (
