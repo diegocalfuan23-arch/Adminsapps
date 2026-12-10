@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { Braces, Loader2, Plus, RefreshCw } from "lucide-react";
+import { Fragment, useRef, useState, useTransition } from "react";
+import { Braces, Loader2, Pencil, Plus, RefreshCw } from "lucide-react";
 import { TARJETA } from "@/components/consola/piezas";
 import { plantillasFacilapr, type DatosPlantillas, type NuevaPlantilla } from "@/app/(panel)/facilapr/plantillas/acciones";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,16 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
 
   const faltan = datos.propias.filter((n) => !datos.plantillas.some((p) => p.nombre === n));
   const filas = [...datos.plantillas].sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+  // La plantilla que se está editando: su texto y los ejemplos de cada variable.
+  const [edicion, setEdicion] = useState<{ id: string; nombre: string; texto: string; ejemplos: string[] } | null>(null);
+  const varsEdicion = edicion ? variablesDe(edicion.texto) : [];
+
+  function guardarEdicion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!edicion) return;
+    pedir("__editar", { editar: { id: edicion.id, texto: edicion.texto, ejemplos: varsEdicion.map((_, k) => edicion.ejemplos[k] ?? "") } }, () => setEdicion(null));
+  }
 
   const [nueva, setNueva] = useState<NuevaPlantilla>({ nombre: "", categoria: "UTILITY", texto: "", ejemplos: [] });
   const textoRef = useRef<HTMLTextAreaElement>(null);
@@ -194,20 +204,84 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
               <th className="px-6 py-4 font-medium">Nombre</th>
               <th className="px-6 py-4 font-medium">Idioma</th>
               <th className="px-6 py-4 font-medium">Estado</th>
+              <th className="px-6 py-4" />
             </tr>
           </thead>
           <tbody>
             {filas.map((p) => {
               const e = ESTADO[p.estado] ?? { texto: p.estado, chip: "bg-[#F5F4FA] text-[#6E6A86]" };
               return (
-                <tr key={`${p.nombre}-${p.idioma}`} className="border-t border-[#F0EEF8]">
-                  <td className="px-6 py-4 font-mono">{p.nombre}</td>
-                  <td className="px-6 py-4 text-[#6E6A86]">{p.idioma}</td>
-                  <td className="px-6 py-4">
-                    <span className={cn("rounded-full px-2 py-1 text-[12.5px] font-medium", e.chip)}>{e.texto}</span>
-                    {p.motivo && <span className="ml-2 text-[12.5px] text-[#8D89A6]">{p.motivo}</span>}
-                  </td>
-                </tr>
+                <Fragment key={`${p.nombre}-${p.idioma}`}>
+                  <tr className="border-t border-[#F0EEF8]">
+                    <td className="px-6 py-4 font-mono">{p.nombre}</td>
+                    <td className="px-6 py-4 text-[#6E6A86]">{p.idioma}</td>
+                    <td className="px-6 py-4">
+                      <span className={cn("rounded-full px-2 py-1 text-[12.5px] font-medium", e.chip)}>{e.texto}</span>
+                      {p.motivo && <span className="ml-2 text-[12.5px] text-[#8D89A6]">{p.motivo}</span>}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {p.texto && (
+                        <button
+                          type="button"
+                          disabled={pendiente}
+                          onClick={() => setEdicion({ id: p.id, nombre: p.nombre, texto: p.texto!, ejemplos: p.ejemplos })}
+                          className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[#3A0CE3] disabled:opacity-60"
+                        >
+                          <Pencil className="size-4" />
+                          Editar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  {edicion?.id === p.id && (
+                    <tr className="border-t border-[#F0EEF8] bg-[#FAF9FE]">
+                      <td colSpan={4} className="px-6 py-4">
+                        <form onSubmit={guardarEdicion} className="flex flex-col gap-4">
+                          <textarea
+                            required
+                            rows={8}
+                            maxLength={1024}
+                            value={edicion.texto}
+                            onChange={(ev) => setEdicion({ ...edicion, texto: ev.target.value })}
+                            className={cn(CAMPO, "resize-y")}
+                          />
+                          {varsEdicion.length > 0 && (
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {varsEdicion.map((n, k) => (
+                                <label key={n} className="flex items-center gap-2">
+                                  <span className="w-12 shrink-0 font-mono text-[13px] text-[#8D89A6]">{`{{${n}}}`}</span>
+                                  <input
+                                    required
+                                    value={edicion.ejemplos[k] ?? ""}
+                                    onChange={(ev) => {
+                                      const ejemplos = [...edicion.ejemplos];
+                                      ejemplos[k] = ev.target.value;
+                                      setEdicion({ ...edicion, ejemplos });
+                                    }}
+                                    placeholder="Ejemplo"
+                                    className={CAMPO}
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-4 text-[12.5px] text-[#8D89A6]">
+                            <span>Meta la revisa de nuevo. Se puede editar una vez cada 24 horas.</span>
+                            <span className="flex gap-2">
+                              <button type="button" onClick={() => setEdicion(null)} className="rounded-xl border border-[#E7E4F3] bg-white px-4 py-2 text-[13.5px] font-medium text-[#6E6A86]">
+                                Cancelar
+                              </button>
+                              <button type="submit" disabled={pendiente} className="inline-flex items-center gap-2 rounded-xl bg-[#3A0CE3] px-4 py-2 text-[13.5px] font-medium text-white disabled:opacity-60">
+                                {creando === "__editar" && <Loader2 className="size-4 animate-spin" />}
+                                Guardar
+                              </button>
+                            </span>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
