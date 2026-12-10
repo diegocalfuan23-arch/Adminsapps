@@ -208,6 +208,7 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
             <tr>
               <th className="px-6 py-4 font-medium">Nombre</th>
               <th className="px-6 py-4 font-medium">Idioma</th>
+              <th className="px-6 py-4 font-medium">Categoría</th>
               <th className="px-6 py-4 font-medium">Estado</th>
               <th className="px-6 py-4" />
             </tr>
@@ -220,6 +221,9 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
                   <tr className="border-t border-[#F0EEF8]">
                     <td className="px-6 py-4 font-mono">{p.nombre}</td>
                     <td className="px-6 py-4 text-[#6E6A86]">{p.idioma}</td>
+                    <td className={cn("px-6 py-4", p.categoria === "MARKETING" ? "font-medium text-rose-600" : "text-[#6E6A86]")}>
+                      {p.categoria === "UTILITY" ? "Utilidad" : p.categoria === "MARKETING" ? "Marketing" : p.categoria === "AUTHENTICATION" ? "Autenticación" : p.categoria}
+                    </td>
                     <td className="px-6 py-4">
                       <span className={cn("rounded-full px-2 py-1 text-[12.5px] font-medium", e.chip)}>{e.texto}</span>
                       {p.motivo && <span className="ml-2 text-[12.5px] text-[#8D89A6]">{p.motivo}</span>}
@@ -251,7 +255,7 @@ export function PlantillasVista({ inicial }: { inicial: DatosPlantillas }) {
                   </tr>
                   {edicion?.id === p.id && (
                     <tr className="border-t border-[#F0EEF8] bg-[#FAF9FE]">
-                      <td colSpan={4} className="px-6 py-4">
+                      <td colSpan={5} className="px-6 py-4">
                         <form onSubmit={guardarEdicion} className="flex flex-col gap-4">
                           <textarea
                             required
