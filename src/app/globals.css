@@ -11,6 +11,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Colores del rediseño del panel. */
+  --color-primary: #3607f3;
+  --color-primary-foreground: #ffffff;
+  --color-deep: #1d0f86;
+  --color-lav: #f3f0ff;
+  --color-muted: #f3f2f8;
+  --color-muted-foreground: #75718f;
+  --color-card-foreground: #16132b;
+  --color-ring: #3607f3;
   /* La fuente se carga en el navegador, sin next/font: ver comentario en layout.tsx. */
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;

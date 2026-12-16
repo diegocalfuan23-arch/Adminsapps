@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, Bot, Building2, Droplet, Gauge, Inbox, Layers, LayoutGrid, Link2, LogOut, Menu, MessageSquareText, Settings, Wrench, X, type LucideIcon } from "lucide-react";
-import { Campana } from "@/components/consola/campana";
 import { signOut } from "@/lib/auth-client";
 import type { Avisos } from "@/lib/consola";
 import { cn } from "@/lib/utils";
@@ -34,15 +34,7 @@ const PANEL: Item[] = [
 const enFacilapr = (ruta: string) => ["/facilapr", "/facilagua", "/consultas"].some((p) => ruta.startsWith(p));
 const estaEn = (ruta: string, i: Item) => (i.exacto ? ruta === i.href : ruta.startsWith(i.href));
 
-const iniciales = (nombre: string) =>
-  nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-
-const SECUNDARIO = "flex h-10 w-full items-center gap-3 rounded-xl px-3.5 text-[13.5px] font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white";
+const SECUNDARIO = "flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[#4a4569] no-underline transition-colors hover:bg-[#faf9ff] hover:text-deep";
 
 type Datos = { avisos: Avisos; usuario: string };
 
@@ -57,75 +49,74 @@ function Lateral({ ruta, avisos, usuario, onIr }: Datos & { ruta: string; onIr?:
   }
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-[#110C2E] text-white">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-[#3A0CE3]/40 blur-[90px]" />
-      <div className="relative px-6 pt-7">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6B4BFF] to-[#3A0CE3] shadow-[0_8px_20px_rgba(58,12,227,0.45)]">
-            {dentro ? <Droplet className="size-5" fill="currentColor" aria-hidden /> : <LayoutGrid className="size-5" aria-hidden />}
+    <div className="flex h-full flex-col border-r border-[#ebe8f7] bg-white p-4">
+      <div className="mb-7 flex items-center gap-3 px-2 pt-2">
+        {dentro ? (
+          <Image src="/img/logo.svg" alt="" width={38} height={38} unoptimized className="size-[38px] rounded-xl" />
+        ) : (
+          <span className="grid size-[38px] place-items-center rounded-xl bg-primary text-white">
+            <LayoutGrid className="size-5" aria-hidden />
           </span>
-          <div className="leading-tight">
-            <p className="text-[16px] font-semibold tracking-tight">{dentro ? "FacilAPR" : "Panel"}</p>
-            <p className="text-[12px] text-white/50">{dentro ? "Administración" : "Mis productos"}</p>
-          </div>
+        )}
+        <div className="leading-tight">
+          <p className="text-[15px] font-bold text-deep">{dentro ? "FacilAPR" : "Panel"}</p>
+          <p className="text-[12px] text-muted-foreground">{dentro ? "Administración" : "Mis productos"}</p>
         </div>
       </div>
 
-      <nav aria-label="Secciones" className="relative mt-10 flex-1 space-y-1 overflow-y-auto px-4">
-        {(dentro ? FACILAPR : PANEL).map((i) => {
-          const activo = estaEn(ruta, i);
-          const n = i.aviso ? avisos[i.aviso] : 0;
-          return (
-            <Link
-              key={i.href}
-              href={i.href}
-              onClick={onIr}
-              aria-current={activo ? "page" : undefined}
-              className={cn(
-                "flex h-11 items-center gap-3 rounded-2xl px-3.5 text-[14px] font-medium transition",
-                activo ? "bg-white text-[#110C2E] shadow-[0_6px_18px_rgba(0,0,0,0.25)]" : "text-white/65 hover:bg-white/[0.06] hover:text-white"
-              )}
-            >
-              <i.icono className={cn("size-[18px]", activo && "text-[#3A0CE3]")} aria-hidden />
-              <span className="flex-1">{i.texto}</span>
-              {n > 0 && (
-                <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums", activo ? "bg-[#3A0CE3] text-white" : "bg-white/10 text-white/80")}>{n}</span>
-              )}
-            </Link>
-          );
-        })}
+      <nav aria-label="Secciones" className="flex-1 overflow-y-auto">
+        <ul className="space-y-0.5">
+          {(dentro ? FACILAPR : PANEL).map((i) => {
+            const activo = estaEn(ruta, i);
+            const n = i.aviso ? avisos[i.aviso] : 0;
+            return (
+              <li key={i.href}>
+                <Link
+                  href={i.href}
+                  onClick={onIr}
+                  aria-current={activo ? "page" : undefined}
+                  className={cn("relative flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] no-underline transition-colors", activo ? "bg-[#f3f0ff] font-semibold text-primary" : "font-medium text-[#4a4569] hover:bg-[#faf9ff] hover:text-deep")}
+                >
+                  {activo && <span aria-hidden className="absolute inset-y-2 -left-4 w-[3px] rounded-r-full bg-primary" />}
+                  <i.icono className={cn("size-[18px]", !activo && "text-[#8a85a8]")} aria-hidden />
+                  {i.texto}
+                  {n > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-white tabular-nums">{n}</span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
-      <div className="relative space-y-1 px-4 pb-3">
+      <div className="mt-auto space-y-0.5 border-t border-[#ebe8f7] pt-3">
         {dentro && (
           <Link href="/" onClick={onIr} className={SECUNDARIO}>
-            <ArrowLeft className="size-4" aria-hidden />
+            <ArrowLeft className="size-[18px] text-[#8a85a8]" aria-hidden />
             Volver al panel
           </Link>
         )}
-        <Link href="/configuracion" onClick={onIr} className={cn(SECUNDARIO, ruta.startsWith("/configuracion") && "bg-white/10 text-white")}>
-          <Settings className="size-4" aria-hidden />
+        <Link href="/configuracion" onClick={onIr} className={cn(SECUNDARIO, ruta.startsWith("/configuracion") && "bg-[#f3f0ff] text-primary")}>
+          <Settings className="size-[18px] text-[#8a85a8]" aria-hidden />
           Ajustes
         </Link>
-      </div>
-
-      <div className="relative mx-4 mb-5 flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/10">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#C9BEFF] to-[#8B74FF] text-[12px] font-bold text-[#110C2E]">
-          {iniciales(usuario)}
-        </span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[13.5px] font-semibold">{usuario}</p>
-          <p className="truncate text-[12px] text-white/50">Super administrador</p>
+        <div className="mt-2 flex items-center gap-3 rounded-xl bg-[#f7f6fd] p-2.5">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-white">
+            {usuario.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-[14px] font-semibold text-deep">{usuario}</p>
+            <p className="truncate text-[12px] text-muted-foreground">Super admin</p>
+          </div>
+          <button type="button" onClick={salir} aria-label="Cerrar sesión" className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-white hover:text-deep">
+            <LogOut className="size-4" />
+          </button>
         </div>
-        <button type="button" onClick={salir} aria-label="Cerrar sesión" className="grid size-8 shrink-0 place-items-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white">
-          <LogOut className="size-4" />
-        </button>
       </div>
     </div>
   );
 }
 
-/** El marco del panel: menú oscuro fijo a la izquierda; en el teléfono, barra arriba y cajón. */
+/** El marco del panel: menú claro fijo a la izquierda; en el teléfono, barra arriba y cajón. */
 export function Marco({ children, ...datos }: Datos & { children: React.ReactNode }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
@@ -140,37 +131,33 @@ export function Marco({ children, ...datos }: Datos & { children: React.ReactNod
   }, []);
 
   return (
-    <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] lg:block">
+    <div className="relative isolate min-h-dvh bg-[#f7f6fd] text-sm">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">
         <Lateral ruta={ruta} {...datos} />
       </aside>
 
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-[#110C2E] px-4 text-white lg:hidden">
-        <button type="button" onClick={() => setAbierto(true)} aria-label="Abrir menú" className="grid size-9 place-items-center rounded-xl bg-white/10">
-          <Menu className="size-[18px]" />
+      <header className="flex h-16 items-center gap-3 px-4 sm:px-8 lg:hidden">
+        <button type="button" onClick={() => setAbierto(true)} aria-label="Abrir menú" className="grid size-9 place-items-center rounded-lg hover:bg-white">
+          <Menu className="size-5" />
         </button>
-        <span aria-hidden className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#6B4BFF] to-[#3A0CE3]">
-          {dentro ? <Droplet className="size-3.5" fill="currentColor" /> : <LayoutGrid className="size-3.5" />}
-        </span>
-        <p className="text-[15px] font-semibold">{dentro ? "FacilAPR" : "Panel"}</p>
-        {dentro && <Campana hay={Object.values(datos.avisos).some((n) => n > 0)} oscura className="ml-auto grid" />}
-      </div>
+        <p className="text-[13px] text-muted-foreground">{dentro ? "FacilAPR · Administración" : "Panel · Mis productos"}</p>
+      </header>
 
       {abierto && (
         <div role="dialog" aria-modal="true" aria-label="Menú" className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" aria-label="Cerrar menú" onClick={() => setAbierto(false)} className="absolute inset-0 bg-[#110C2E]/40 backdrop-blur-[2px]" />
+          <button type="button" aria-label="Cerrar menú" onClick={() => setAbierto(false)} className="absolute inset-0 bg-[#1d0f86]/30 backdrop-blur-[2px]" />
           <div className="absolute inset-y-0 left-0 w-[284px] shadow-2xl">
             <Lateral ruta={ruta} {...datos} onIr={() => setAbierto(false)} />
-            <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="absolute top-8 right-3 grid size-8 place-items-center rounded-lg text-white/70 hover:bg-white/10">
+            <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="absolute top-6 right-3 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-[#f3f0ff]">
               <X className="size-4" />
             </button>
           </div>
         </div>
       )}
 
-      <main className="lg:pl-[264px]">
+      <main className="lg:pl-[248px]">
         {/* El asistente ocupa la pantalla: más ancho y sin el espacio de abajo. */}
-        <div className={cn("mx-auto px-4 pt-5 pb-16 sm:px-6 lg:px-8 lg:pt-8", ruta === "/facilapr/asistente" ? "max-w-[1680px] xl:pb-4" : "max-w-[1264px]")}>{children}</div>
+        <div className={cn("mx-auto px-4 pb-16 sm:px-8 lg:pt-8", ruta === "/facilapr/asistente" ? "max-w-[1680px] xl:pb-4" : "max-w-[1500px]")}>{children}</div>
       </main>
     </div>
   );
