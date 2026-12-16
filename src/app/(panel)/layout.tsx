@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Marco } from "@/components/consola/marco";
+import { ConsultasProvider } from "@/components/consultas-provider";
 import { avisosMenu } from "@/lib/consola";
 
 /**
@@ -18,8 +19,10 @@ export default async function PanelLayout({
   const avisos = await avisosMenu();
 
   return (
-    <Marco avisos={avisos} usuario={sesion.user.name || "Administrador"}>
-      {children}
-    </Marco>
+    <ConsultasProvider>
+      <Marco avisos={avisos} usuario={sesion.user.name || "Administrador"}>
+        {children}
+      </Marco>
+    </ConsultasProvider>
   );
 }
