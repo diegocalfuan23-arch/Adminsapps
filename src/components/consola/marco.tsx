@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import { Logo } from "@/components/marca/logo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, Bot, Building2, Droplet, Gauge, Inbox, Layers, LayoutGrid, Link2, LogOut, Menu, MessageSquareText, Settings, Wrench, X, type LucideIcon } from "lucide-react";
@@ -52,7 +52,7 @@ function Lateral({ ruta, avisos, usuario, onIr }: Datos & { ruta: string; onIr?:
     <div className="flex h-full flex-col border-r border-[#ebe8f7] bg-white p-4">
       <div className="mb-7 flex items-center gap-3 px-2 pt-2">
         {dentro ? (
-          <Image src="/img/logo.svg" alt="" width={38} height={38} unoptimized className="size-[38px] rounded-xl" />
+          <Logo />
         ) : (
           <span className="grid size-[38px] place-items-center rounded-xl bg-primary text-white">
             <LayoutGrid className="size-5" aria-hidden />
