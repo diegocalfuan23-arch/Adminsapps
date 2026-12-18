@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* La consola es clara: las variantes «dark:» solo aplicarían con la clase .dark, que no se usa. */
 @custom-variant dark (&:where(.dark, .dark *));

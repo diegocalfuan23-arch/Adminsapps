@@ -42,3 +42,6 @@ export function hace(fecha: Date | null) {
   const dias = Math.floor(min / 1440);
   return dias === 1 ? "ayer" : `hace ${dias} días`;
 }
+
+/** El instante de ahora en milisegundos; las páginas lo piden aquí para pasarlo a los componentes que muestran tiempos relativos. */
+export const instanteActual = () => Date.now();

@@ -1,11 +1,19 @@
 import { sql } from "drizzle-orm";
 import { dbFacilagua } from "@/lib/db";
-import { diaEnChile, diasDesde, mesCorto } from "@/lib/tiempo";
+import { diaEnChile, ultimosMeses } from "@/lib/tiempo";
 
 /**
- * Lo que muestra «Comités», leído de la base de Facilapr (solo lectura): quién es cada uno y cuánto usa la aplicación.
+ * Lo que muestra «Comités», leído de la base de Facilapr (solo lectura): quién es cada uno, quién del comité entra y
+ * cuánto usa la aplicación. Las fechas van como milisegundos para que viajen al navegador sin perder la hora.
  * Un error no se calla: la página lo muestra.
  */
+
+export type GrupoEquipo = "administracion" | "tesorero" | "secretario" | "revisor" | "operador";
+
+/** Una persona con acceso al panel del comité. `pendiente`: se le dio el acceso y nunca entró. */
+export type MiembroComite = { nombre: string; cargo: string; grupo: GrupoEquipo; ultimo: number | null; pendiente: boolean };
+
+export type IngresoComite = { quien: string; rol: "admin" | "operador" | "socio"; t: number; disp: string };
 
 export type ComiteDetalle = {
   id: string;
@@ -19,134 +27,191 @@ export type ComiteDetalle = {
   plan: "BASICO" | "ESTANDAR" | "PREMIUM";
   enPrueba: boolean;
   socios: number;
-  boletas: number;
-  /** Porcentaje pagado de lo cobrado en boletas; null si no ha cobrado nada. */
-  recaudado: number | null;
-  /** «07 oct 2026». */
-  registrado: string;
-  /** Días desde la última señal de vida y desde que entró quien administra; null si nunca. */
-  actividad: number | null;
+  /** Socios que han entrado alguna vez al portal. */
+  conPortal: number;
+  desde: number;
+  /** Último ingreso de quien administra; null si nunca. */
+  admin: number | null;
+  operadores: { ultima: number | null; activos: number; total: number };
+  /** Último ingreso de cualquier persona del equipo. */
   ingreso: number | null;
-  /** «hoy, 00:45», «25 nov, 18:10». */
-  ultima: string | null;
-  /** Cinco semanas desde un lunes: 0 sin uso, 1 poco, 2 harto; null es un día que aún no llega. */
-  uso: { dia: string; nivel: 0 | 1 | 2 | null }[];
+  portal: { ultima: number | null; visitas7: number };
+  /** Todas las boletas emitidas (sin las anuladas). */
+  boletas: number;
+  /** Lo del mes anterior: boletas, lo emitido y lo cobrado. */
+  boletasMes: number;
+  emitidoMes: number;
+  cobradoMes: number;
+  /** Cinco semanas desde un lunes; `ingresos` es -1 en un día que aún no llega. */
+  uso: { dia: string; ingresos: number; lecturas: number }[];
+  historial: IngresoComite[];
+  equipo: MiembroComite[];
 };
-
-/** Desde cuántos registros en un día se considera «harto uso». */
-const HARTO_USO = 10;
 
 async function leer<T>(consulta: string): Promise<T[]> {
   const r = await dbFacilagua().execute(sql.raw(consulta));
   return r.rows as T[];
 }
 
+/** Una columna `timestamp` guardada en UTC, en milisegundos. */
+const ms = (columna: string) => `(extract(epoch from (${columna} at time zone 'UTC')) * 1000)::float8`;
+
 /** El día de Chile de una columna `timestamp` guardada en UTC. */
 const diaDe = (columna: string) => `to_char((${columna} at time zone 'UTC') at time zone 'America/Santiago', 'YYYY-MM-DD')`;
 
-const HORA = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-
-const corta = (dia: string) => `${Number(dia.slice(8, 10))} ${mesCorto(dia).toLowerCase()}`;
-
-type Fila = Omit<ComiteDetalle, "enPrueba" | "recaudado" | "registrado" | "actividad" | "ingreso" | "ultima" | "uso"> & {
-  prueba: string | null;
-  alta: string;
-  cobrado: number;
-  pagado: number;
-  ultimo_ingreso: string | null;
-  ultima_senal: string | null;
-};
+const reciente = (columna: string) => `${columna} > (now() at time zone 'UTC') - interval '40 days'`;
 
 /** Las cinco semanas que terminan en la actual, de lunes a domingo, como «AAAA-MM-DD». */
 function cincoSemanas(hoy: string) {
   const base = Date.parse(`${hoy}T12:00:00Z`);
-  // getUTCDay: 0 es domingo; aquí la semana parte el lunes.
   const desdeLunes = (new Date(base).getUTCDay() + 6) % 7;
   return Array.from({ length: 35 }, (_, i) => new Date(base + (i - desdeLunes - 28) * 86_400_000).toISOString().slice(0, 10));
 }
 
+const GRUPO_DE_ROL: Record<string, GrupoEquipo> = { ADMIN: "administracion", TESORERO: "tesorero", SECRETARIO: "secretario", REVISOR: "revisor", OPERADOR: "operador" };
+const CARGO_DE_ROL: Record<string, string> = { TESORERO: "Tesorero", SECRETARIO: "Secretario", REVISOR: "Revisor de cuentas", OPERADOR: "Operador" };
+
+/** «presidente» como «Presidente». */
+const mayuscula = (t: string | null) => (t?.trim() ? t.trim().charAt(0).toUpperCase() + t.trim().slice(1) : null);
+
+/** «Chrome · Windows» a partir del texto que manda el navegador. */
+function dispositivo(agente: string | null) {
+  if (!agente) return "Dispositivo desconocido";
+  const navegador = /Edg\//.test(agente) ? "Edge" : /OPR\/|Opera/.test(agente) ? "Opera" : /Firefox\//.test(agente) ? "Firefox" : /Chrome\//.test(agente) ? "Chrome" : /Safari\//.test(agente) ? "Safari" : "Navegador";
+  const sistema = /iPhone|iPad/.test(agente) ? "iPhone" : /Android/.test(agente) ? "Android" : /Windows/.test(agente) ? "Windows" : /Mac OS X/.test(agente) ? "Mac" : /Linux/.test(agente) ? "Linux" : "";
+  return sistema ? `${navegador} · ${sistema}` : navegador;
+}
+
+type FilaBase = {
+  id: string;
+  nombre: string;
+  slug: string | null;
+  comuna: string | null;
+  plan: ComiteDetalle["plan"];
+  prueba: number | null;
+  desde: number;
+  responsable: string | null;
+  cargo: string | null;
+  correo: string | null;
+  telefono: string | null;
+  socios: number;
+  boletas: number;
+};
+
 export async function comitesDetalle(): Promise<ComiteDetalle[]> {
   const hoy = diaEnChile();
   const dias = cincoSemanas(hoy);
+  const mesAnterior = ultimosMeses(2, hoy)[0];
+  const ahora = Date.now();
+  const hace7 = ahora - 7 * 86_400_000;
 
-  const delComite = (tabla: string) => `from "${tabla}" x join "Socio" s on s.id = x."socioId" where s."aprId" = a.id`;
-  const delPanel = `from session se join "user" p on p.id = se."userId" where p."aprId" = a.id and p.rol::text <> 'SOCIO'`;
-  const reciente = (columna: string) => `${columna} > (now() at time zone 'UTC') - interval '40 days'`;
-
-  const [filas, usos] = await Promise.all([
-    leer<Fila>(
+  const [base, boletas, equipo, portal, ingresos, sesionesPorDia, lecturasPorDia] = await Promise.all([
+    leer<FilaBase>(
       `select a.id, trim(a.nombre) as nombre, a.slug, a.comuna, a.plan::text as plan,
-         (a."pruebaHasta" at time zone 'UTC') as prueba,
-         (a."createdAt" at time zone 'UTC') as alta,
+         ${ms(`a."pruebaHasta"`)} as prueba, ${ms(`a."createdAt"`)} as desde,
          u.name as responsable, u.cargo, u.email as correo,
          coalesce(nullif(trim(a.telefono), ''), u.telefono) as telefono,
          (select count(*)::int from "Socio" s where s."aprId" = a.id and s.activo) as socios,
-         b.boletas, b.cobrado, b.pagado,
-         ((select max(se."updatedAt") ${delPanel} and p.rol::text = 'ADMIN') at time zone 'UTC') as ultimo_ingreso,
-         (greatest(
-           (select max(x."createdAt") ${delComite("Boleta")}),
-           (select max(x."createdAt") ${delComite("Lectura")}),
-           (select max(s."createdAt") from "Socio" s where s."aprId" = a.id),
-           (select max(se."updatedAt") ${delPanel})
-         ) at time zone 'UTC') as ultima_senal
+         (select count(*)::int from "Boleta" b join "Socio" s on s.id = b."socioId" where s."aprId" = a.id and b.estado::text <> 'ANULADA') as boletas
        from "Apr" a
        left join lateral (
          select name, cargo, email, telefono from "user" where "aprId" = a.id and rol::text = 'ADMIN' order by "createdAt" limit 1
-       ) u on true
-       cross join lateral (
-         select count(*)::int as boletas,
-           coalesce(sum(x."montoTotal"), 0)::float as cobrado,
-           coalesce(sum(least(x."montoPagado", x."montoTotal")), 0)::float as pagado
-         ${delComite("Boleta")} and x.estado::text <> 'ANULADA'
-       ) b`
+       ) u on true`
     ),
-    // Lo que se hizo cada día: lo creado en el panel y las veces que alguien del comité entró.
+    leer<{ aprId: string; n: number; emitido: number; cobrado: number }>(
+      `select s."aprId" as "aprId", count(*)::int as n,
+         coalesce(sum(b."montoTotal"), 0)::float8 as emitido,
+         coalesce(sum(least(b."montoPagado", b."montoTotal")), 0)::float8 as cobrado
+       from "Boleta" b join "Socio" s on s.id = b."socioId"
+       where b.estado::text <> 'ANULADA' and b.periodo = '${mesAnterior}' group by 1`
+    ),
+    // Las personas con acceso al panel: la última vez que entraron y si alguna vez lo hicieron.
+    leer<{ aprId: string; nombre: string | null; cargo: string | null; rol: string; ultimo: number | null; sesiones: number }>(
+      `select p."aprId" as "aprId", p.name as nombre, p.cargo, p.rol::text as rol,
+         ${ms(`max(se."updatedAt")`)} as ultimo, count(se.id)::int as sesiones
+       from "user" p left join session se on se."userId" = p.id
+       where p."aprId" is not null and p.rol::text in ('ADMIN', 'TESORERO', 'SECRETARIO', 'REVISOR', 'OPERADOR')
+       group by p.id order by p."createdAt"`
+    ),
+    leer<{ aprId: string; usan: number; visitas7: number; ultima: number | null }>(
+      `select p."aprId" as "aprId", count(distinct p.id)::int as usan,
+         count(*) filter (where se."updatedAt" > (now() at time zone 'UTC') - interval '7 days')::int as visitas7,
+         ${ms(`max(se."updatedAt")`)} as ultima
+       from session se join "user" p on p.id = se."userId"
+       where p.rol::text = 'SOCIO' and p."aprId" is not null group by 1`
+    ),
+    leer<{ aprId: string; quien: string | null; rol: string; t: number; agente: string | null }>(
+      `select "aprId", quien, rol, t, agente from (
+         select p."aprId" as "aprId", p.name as quien, p.rol::text as rol, ${ms(`se."updatedAt"`)} as t, se."userAgent" as agente,
+           row_number() over (partition by p."aprId" order by se."updatedAt" desc) as pos
+         from session se join "user" p on p.id = se."userId" where p."aprId" is not null
+       ) x where pos <= 6 order by t desc`
+    ),
+    // Los ingresos de cada día: sesiones del equipo que se abrieron o se usaron ese día, contadas una vez.
     leer<{ aprId: string; dia: string; n: number }>(
-      `select "aprId", dia, count(*)::int as n from (
-         select s."aprId", ${diaDe(`x."createdAt"`)} as dia from "Boleta" x join "Socio" s on s.id = x."socioId" where ${reciente(`x."createdAt"`)}
-         union all
-         select s."aprId", ${diaDe(`x."createdAt"`)} from "Lectura" x join "Socio" s on s.id = x."socioId" where ${reciente(`x."createdAt"`)}
-         union all
-         select s."aprId", ${diaDe(`s."createdAt"`)} from "Socio" s where ${reciente(`s."createdAt"`)}
-         union all
-         select s."aprId", ${diaDe(`x."createdAt"`)} from "Pago" x join "Socio" s on s.id = x."socioId" where ${reciente(`x."createdAt"`)}
-         union all
-         select p."aprId", ${diaDe(`se."createdAt"`)} from session se join "user" p on p.id = se."userId"
+      `select "aprId", dia, count(distinct sid)::int as n from (
+         select p."aprId", se.id as sid, ${diaDe(`se."createdAt"`)} as dia from session se join "user" p on p.id = se."userId"
            where p.rol::text <> 'SOCIO' and ${reciente(`se."createdAt"`)}
-         union all
-         select p."aprId", ${diaDe(`se."updatedAt"`)} from session se join "user" p on p.id = se."userId"
+         union
+         select p."aprId", se.id, ${diaDe(`se."updatedAt"`)} from session se join "user" p on p.id = se."userId"
            where p.rol::text <> 'SOCIO' and ${reciente(`se."updatedAt"`)}
-       ) t
-       where "aprId" is not null
-       group by 1, 2`
+       ) t where "aprId" is not null group by 1, 2`
+    ),
+    leer<{ aprId: string; dia: string; n: number }>(
+      `select s."aprId" as "aprId", ${diaDe(`x."createdAt"`)} as dia, count(*)::int as n
+       from "Lectura" x join "Socio" s on s.id = x."socioId" where ${reciente(`x."createdAt"`)} group by 1, 2`
     ),
   ]);
 
-  const porDia = new Map(usos.map((u) => [`${u.aprId}|${u.dia}`, u.n]));
-  const hace = (iso: string | null) => (iso ? diasDesde(new Date(iso)) : null);
+  const boletasDe = new Map(boletas.map((b) => [b.aprId, b]));
+  const portalDe = new Map(portal.map((p) => [p.aprId, p]));
+  const sesiones = new Map(sesionesPorDia.map((u) => [`${u.aprId}|${u.dia}`, u.n]));
+  const lecturas = new Map(lecturasPorDia.map((u) => [`${u.aprId}|${u.dia}`, u.n]));
 
-  const comites = filas.map(({ prueba, alta, cobrado, pagado, ultimo_ingreso, ultima_senal, ...f }) => {
-    const dia = diaEnChile(new Date(alta));
-    const senal = ultima_senal ? new Date(ultima_senal) : null;
-    const diaSenal = senal ? diaEnChile(senal) : null;
+  const comites = base.map((f) => {
+    const gente = equipo.filter((e) => e.aprId === f.id);
+    const miembros: MiembroComite[] = gente.map((e) => ({
+      nombre: e.nombre?.trim() || "Sin nombre",
+      cargo: e.rol === "ADMIN" ? (mayuscula(e.cargo) ?? "Administración") : (CARGO_DE_ROL[e.rol] ?? e.rol),
+      grupo: GRUPO_DE_ROL[e.rol],
+      ultimo: e.ultimo,
+      pendiente: e.sesiones === 0,
+    }));
+    const admins = gente.filter((e) => e.rol === "ADMIN");
+    const ops = gente.filter((e) => e.rol === "OPERADOR");
+    const masReciente = (xs: { ultimo: number | null }[]) => xs.reduce<number | null>((m, x) => (x.ultimo !== null && (m === null || x.ultimo > m) ? x.ultimo : m), null);
+    const b = boletasDe.get(f.id);
+    const p = portalDe.get(f.id);
+
     return {
-      ...f,
-      enPrueba: prueba !== null && Date.parse(prueba) > Date.now(),
-      recaudado: cobrado > 0 ? Math.round((pagado / cobrado) * 100) : null,
-      registrado: `${dia.slice(8, 10)} ${mesCorto(dia).toLowerCase()} ${dia.slice(0, 4)}`,
-      actividad: hace(ultima_senal),
-      ingreso: hace(ultimo_ingreso),
-      ultima: senal && diaSenal ? `${diaSenal === hoy ? "hoy" : corta(diaSenal)}, ${HORA.format(senal)}` : null,
-      uso: dias.map((d) => {
-        const n = porDia.get(`${f.id}|${d}`) ?? 0;
-        const nivel: 0 | 1 | 2 | null = d > hoy ? null : n >= HARTO_USO ? 2 : n > 0 ? 1 : 0;
-        return { dia: corta(d), nivel };
-      }),
-      senal: senal?.getTime() ?? 0,
-    };
+      id: f.id,
+      nombre: f.nombre,
+      slug: f.slug,
+      comuna: f.comuna,
+      responsable: f.responsable,
+      cargo: mayuscula(f.cargo),
+      correo: f.correo,
+      telefono: f.telefono,
+      plan: f.plan,
+      enPrueba: f.prueba !== null && f.prueba > ahora,
+      socios: f.socios,
+      conPortal: p?.usan ?? 0,
+      desde: f.desde,
+      admin: masReciente(admins),
+      operadores: { ultima: masReciente(ops), activos: ops.filter((o) => o.ultimo !== null && o.ultimo >= hace7).length, total: ops.length },
+      ingreso: masReciente(gente),
+      portal: { ultima: p?.ultima ?? null, visitas7: p?.visitas7 ?? 0 },
+      boletas: f.boletas,
+      boletasMes: b?.n ?? 0,
+      emitidoMes: Math.round(b?.emitido ?? 0),
+      cobradoMes: Math.round(b?.cobrado ?? 0),
+      uso: dias.map((d) => ({ dia: d, ingresos: d > hoy ? -1 : (sesiones.get(`${f.id}|${d}`) ?? 0), lecturas: lecturas.get(`${f.id}|${d}`) ?? 0 })),
+      historial: ingresos
+        .filter((i) => i.aprId === f.id)
+        .map((i) => ({ quien: i.quien?.trim() || "Sin nombre", rol: (i.rol === "SOCIO" ? "socio" : i.rol === "OPERADOR" ? "operador" : "admin") as IngresoComite["rol"], t: i.t, disp: dispositivo(i.agente) })),
+      equipo: miembros,
+    } satisfies ComiteDetalle;
   });
 
-  // Del que usó la aplicación más recién al más dormido.
-  comites.sort((a, b) => b.senal - a.senal);
   return comites;
 }

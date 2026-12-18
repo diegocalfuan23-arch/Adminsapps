@@ -1,5 +1,6 @@
 import { ComitesVista } from "@/components/consola/comites/vista";
 import { comitesDetalle } from "@/lib/comites-consola";
+import { instanteActual } from "@/lib/tiempo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export default async function ComitesPage({ searchParams }: { searchParams: Prom
 
   const urlLogin = process.env.FACILAPR_URL ? new URL("/login", process.env.FACILAPR_URL).toString() : null;
 
-  return <ComitesVista key={q} comites={comites} inicial={q} urlLogin={urlLogin} />;
+  return <ComitesVista key={q} comites={comites} inicial={q} urlLogin={urlLogin} ahora={instanteActual()} />;
 }
