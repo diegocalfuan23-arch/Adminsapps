@@ -6,9 +6,8 @@ import * as authSchema from "./auth-schema";
 const schema = { ...appSchema, ...authSchema };
 
 /**
- * Pools cacheados en globalThis: en desarrollo Next recarga los módulos en
- * cada cambio, y sin esto se abriría una conexión nueva por recarga hasta
- * agotar el límite de Neon.
+ * Pools cacheados en globalThis, en desarrollo y en producción: se reutiliza la
+ * conexión entre consultas en vez de abrir una nueva (y su saludo TLS) cada vez.
  */
 const global = globalThis as unknown as {
   poolPanel?: Pool;
@@ -36,7 +35,7 @@ function crearPool(url: string | undefined, nombre: string): Pool {
 function panel() {
   const pool =
     global.poolPanel ?? crearPool(process.env.DATABASE_URL, "el panel");
-  if (process.env.NODE_ENV !== "production") global.poolPanel = pool;
+  global.poolPanel = pool;
   return drizzle(pool, { schema });
 }
 
@@ -67,7 +66,7 @@ export function dbFacilagua() {
   const pool =
     global.poolFacilagua ??
     crearPoolSoloLectura(process.env.DATABASE_URL_FACILAGUA, "FacilAgua");
-  if (process.env.NODE_ENV !== "production") global.poolFacilagua = pool;
+  global.poolFacilagua = pool;
   return drizzle(pool);
 }
 
@@ -75,7 +74,7 @@ export function dbMecanicoapp() {
   const pool =
     global.poolMecanicoapp ??
     crearPoolSoloLectura(process.env.DATABASE_URL_MECANICOAPP, "mecanicoapp");
-  if (process.env.NODE_ENV !== "production") global.poolMecanicoapp = pool;
+  global.poolMecanicoapp = pool;
   return drizzle(pool);
 }
 

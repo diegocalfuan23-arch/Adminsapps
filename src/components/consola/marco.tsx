@@ -38,7 +38,7 @@ const SECUNDARIO = "flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] fon
 
 type Datos = { avisos: Avisos; usuario: string };
 
-function Lateral({ ruta, avisos, usuario, onIr }: Datos & { ruta: string; onIr?: () => void }) {
+function Lateral({ ruta, avisos, usuario, onElegir, onIr }: Datos & { ruta: string; onElegir: (href: string) => void; onIr?: () => void }) {
   const router = useRouter();
   const dentro = enFacilapr(ruta);
 
@@ -73,7 +73,12 @@ function Lateral({ ruta, avisos, usuario, onIr }: Datos & { ruta: string; onIr?:
               <li key={i.href}>
                 <Link
                   href={i.href}
-                  onClick={onIr}
+                  onClick={(e) => {
+                    // Abrir en otra pestaña no cambia de sección.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    onElegir(i.href);
+                    onIr?.();
+                  }}
                   aria-current={activo ? "page" : undefined}
                   className={cn("relative flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] no-underline transition-colors", activo ? "bg-[#f3f0ff] font-semibold text-primary" : "font-medium text-[#4a4569] hover:bg-[#faf9ff] hover:text-deep")}
                 >
@@ -120,6 +125,11 @@ function Lateral({ ruta, avisos, usuario, onIr }: Datos & { ruta: string; onIr?:
 export function Marco({ children, ...datos }: Datos & { children: React.ReactNode }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
+  // El menú marca la sección apenas se toca, sin esperar a que llegue la página.
+  const [elegido, setElegido] = useState<{ desde: string; a: string } | null>(null);
+  if (elegido && elegido.desde !== ruta) setElegido(null);
+  const marcada = elegido?.desde === ruta ? elegido.a : ruta;
+  const elegir = (a: string) => setElegido({ desde: ruta, a });
   const dentro = enFacilapr(ruta);
 
   useEffect(() => {
@@ -133,7 +143,7 @@ export function Marco({ children, ...datos }: Datos & { children: React.ReactNod
   return (
     <div className="relative isolate min-h-dvh bg-[#f7f6fd] text-sm">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">
-        <Lateral ruta={ruta} {...datos} />
+        <Lateral ruta={marcada} {...datos} onElegir={elegir} />
       </aside>
 
       <header className="flex h-16 items-center gap-3 px-4 sm:px-8 lg:hidden">
@@ -147,7 +157,7 @@ export function Marco({ children, ...datos }: Datos & { children: React.ReactNod
         <div role="dialog" aria-modal="true" aria-label="Menú" className="fixed inset-0 z-40 lg:hidden">
           <button type="button" aria-label="Cerrar menú" onClick={() => setAbierto(false)} className="absolute inset-0 bg-[#1d0f86]/30 backdrop-blur-[2px]" />
           <div className="absolute inset-y-0 left-0 w-[284px] shadow-2xl">
-            <Lateral ruta={ruta} {...datos} onIr={() => setAbierto(false)} />
+            <Lateral ruta={marcada} {...datos} onElegir={elegir} onIr={() => setAbierto(false)} />
             <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="absolute top-6 right-3 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-[#f3f0ff]">
               <X className="size-4" />
             </button>
