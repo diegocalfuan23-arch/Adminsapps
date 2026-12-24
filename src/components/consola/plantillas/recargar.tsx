@@ -60,6 +60,7 @@ function Cuerpo({
   const [categoria, setCategoria] = useState<Categoria>("UTILIDAD");
   const [cantidad, setCantidad] = useState(500);
   const [cobro, setCobro] = useState<"COMITE" | "CORTESIA">("COMITE");
+  const [motivo, setMotivo] = useState("");
   const [enviando, iniciar] = useTransition();
 
   const c = comites.find((x) => x.id === comite);
@@ -77,13 +78,13 @@ function Cuerpo({
 
   const confirmar = () =>
     iniciar(async () => {
-      const r = await recargarMensajes({ aprId: c.id, cantidad, categoria, cobro }).catch(() => ({ ok: false as const, error: "No se pudo recargar." }));
+      const r = await recargarMensajes({ aprId: c.id, cantidad, categoria, cobro, motivo: motivo.trim() || undefined }).catch(() => ({ ok: false as const, error: "No se pudo recargar." }));
       if (!r.ok) {
         toast.error(r.error);
         return;
       }
       toast.success(`${nombreCorto(c.nombre)}: +${n(cantidad)} mensajes`, {
-        description: cobro === "CORTESIA" ? "Cortesía, sin costo." : `Queda por cobrar ${clp(r.total)} con IVA.`,
+        description: cobro === "CORTESIA" ? `Cortesía${motivo.trim() ? ` · ${motivo.trim()}` : ""}, sin costo.` : `Queda por cobrar ${clp(r.total)} con IVA.`,
       });
       alRecargar(c.id, cantidad);
       cerrar();
@@ -200,6 +201,13 @@ function Cuerpo({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="rc-motivo" className="text-deep text-[13px] font-semibold">
+              Motivo
+            </label>
+            <Input id="rc-motivo" value={motivo} maxLength={120} onChange={(e) => setMotivo(e.target.value)} placeholder={cobro === "CORTESIA" ? "Ej.: Felices fiestas" : "Opcional"} className="h-11 rounded-xl" />
           </div>
         </div>
 

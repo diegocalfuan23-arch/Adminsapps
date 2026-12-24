@@ -48,7 +48,7 @@ export async function plantillasFacilapr(pedido: { crear?: string; nueva?: Nueva
   return { ok: true, datos: { plantillas: r.datos.plantillas, propias: r.datos.propias } };
 }
 
-export type Recarga = { aprId: string; cantidad: number; categoria: "UTILIDAD" | "MARKETING"; cobro: "COMITE" | "CORTESIA" };
+export type Recarga = { aprId: string; cantidad: number; categoria: "UTILIDAD" | "MARKETING"; cobro: "COMITE" | "CORTESIA"; motivo?: string };
 
 /** Suma mensajes automáticos a un comité. El total lo calcula Facilapr y vuelve en la respuesta. */
 export async function recargarMensajes(r: Recarga): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
