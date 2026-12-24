@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownWideNarrow, CheckCheck, Copy, Eye, Loader2, MessageSquareText, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDownWideNarrow, CheckCheck, Coins, Copy, Eye, Loader2, MessageSquareText, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Send, Trash2, TriangleAlert } from "lucide-react";
 
 import { plantillasFacilapr, type DatosPlantillas } from "@/app/(panel)/facilapr/plantillas/acciones";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { ESTADO_BADGE, aPlantilla, n, nombreCorto, pct, sum, textoConEjemplos, type EstadoUi, type Plantilla } from "./comun";
 import { Detalle, type StatsPlantilla, type ValoresPlantilla } from "./detalle";
 import { BarrasDia, Cifra, Componentes, Sparkline } from "./piezas";
+import { RecargarDialog } from "./recargar";
 
 type Periodo = 7 | 30;
 type Abierta = { id: string | null; tab: "uso" | "editar"; borrador?: Plantilla | null };
@@ -43,6 +44,9 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
   const [filtro, setFiltro] = useState<"todas" | EstadoUi>("todas");
   const [orden, setOrden] = useState<"envios" | "nombre">("envios");
   const [trabajando, setTrabajando] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState<{ comite?: string } | null>(null);
+  // Lo recargado en esta sesión, hasta que la página vuelva a leer la base.
+  const [sumado, setSumado] = useState<Record<string, number>>({});
   const [, iniciar] = useTransition();
 
   const plantillas = useMemo(() => datos.plantillas.map(aPlantilla), [datos.plantillas]);
@@ -104,10 +108,13 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
           .map(([nombre, s]) => ({ nombre, v: s.porComite.get(c.id) ?? 0 }))
           .filter((u) => u.v > 0)
           .sort((a, b) => b.v - a.v);
-        return { c, total: sum(usos.map((u) => u.v)), usos, mes: mes.get(c.id) ?? 0 };
+        const cuota = c.cuota + c.extra + (sumado[c.id] ?? 0);
+        return { c, total: sum(usos.map((u) => u.v)), usos, mes: mes.get(c.id) ?? 0, cuota, extra: c.extra + (sumado[c.id] ?? 0) };
       })
       .sort((a, b) => b.total - a.total || a.c.nombre.localeCompare(b.c.nombre));
-  }, [uso, stats, mesActual]);
+  }, [uso, stats, mesActual, sumado]);
+  const recargables = useMemo(() => uso.comites.filter((c) => !c.prueba).map((c) => ({ ...c, extra: c.extra + (sumado[c.id] ?? 0) })), [uso.comites, sumado]);
+  const usoMes = useMemo(() => Object.fromEntries(porComite.map((x) => [x.c.id, x.mes])), [porComite]);
   const comitesActivos = porComite.filter((x) => x.total > 0).length;
 
   const masUsadas = plantillas
@@ -171,6 +178,10 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
           </ToggleGroup>
           <Button variant="outline" size="icon" className="size-11 rounded-xl" aria-label="Actualizar estados desde Meta" disabled={trabajando !== null} onClick={() => ejecutar("__actualizar", {}, "Estados actualizados desde Meta")}>
             <RefreshCw className={cn(trabajando === "__actualizar" && "animate-spin")} />
+          </Button>
+          <Button variant="outline" size="lg" className="h-11 rounded-xl px-4 max-sm:flex-1" onClick={() => setRecarga({})}>
+            <Coins />
+            Recargar
           </Button>
           <Button size="lg" className="h-11 rounded-xl px-5 shadow-[0_8px_20px_-8px_rgb(54_7_243/0.7)] max-sm:flex-1" onClick={() => setAbierta({ id: null, tab: "editar" })}>
             <Plus />
@@ -379,12 +390,13 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
                   <TableHead className="w-[100px] text-right">Envíos</TableHead>
                   <TableHead className="w-[34%]">Plantilla más usada</TableHead>
                   <TableHead className="w-[26%] max-lg:hidden">Cuota de {nombreMes(mesActual)}</TableHead>
+                  <TableHead className="w-[120px]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {porComite.map(({ c, total: t, usos, mes }) => {
+                {porComite.map(({ c, total: t, usos, mes, cuota, extra }) => {
                   const top = usos[0];
-                  const pc = c.cuota ? Math.min(100, Math.round((mes / c.cuota) * 100)) : 0;
+                  const pc = cuota ? Math.min(100, Math.round((mes / cuota) * 100)) : 0;
                   return (
                     <TableRow key={c.id}>
                       <TableCell>
@@ -405,15 +417,23 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
                         )}
                       </TableCell>
                       <TableCell className="max-lg:hidden">
-                        {c.cuota ? (
+                        {cuota ? (
                           <div className="grid gap-1.5">
                             <span className="text-[12.5px] text-muted-foreground">
-                              <b className={cn("font-semibold", pc >= 90 ? "text-[#b3122e]" : "text-deep")}>{n(mes)}</b> de {n(c.cuota)} · {pc}%
+                              <b className={cn("font-semibold", pc >= 90 ? "text-[#b3122e]" : "text-deep")}>{n(mes)}</b> de {n(cuota)} · {pc}%{extra > 0 && <span className="ml-1.5 font-semibold text-[#0b7a46]">+{n(extra)}</span>}
                             </span>
                             <Progress value={pc} tone={pc >= 90 ? "danger" : pc >= 75 ? "warning" : "primary"} className="h-1.5" aria-label={`${pc}% de la cuota`} />
                           </div>
                         ) : (
                           <span className="text-[12.5px] text-muted-foreground">Prueba gratis · sin mensajes automáticos</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {!c.prueba && (
+                          <Button variant="ghost" size="sm" className={cn("h-8 rounded-lg text-primary", pc >= 90 && "bg-[#f3f0ff]")} onClick={() => setRecarga({ comite: c.id })}>
+                            <Coins />
+                            Recargar
+                          </Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -422,7 +442,7 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
               </TableBody>
             </Table>
             <ul className="divide-y divide-[#f0eef8] md:hidden">
-              {porComite.map(({ c, total: t, usos, mes }) => (
+              {porComite.map(({ c, total: t, usos, mes, cuota }) => (
                 <li key={c.id} className="grid gap-1 px-5 py-4">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="truncate font-semibold text-deep">{nombreCorto(c.nombre)}</span>
@@ -431,13 +451,35 @@ export function PlantillasVista({ inicial, uso }: { inicial: DatosPlantillas; us
                   <span className="truncate text-[12.5px] text-muted-foreground">
                     Más usada: <span className="font-mono">{usos[0]?.nombre ?? "—"}</span>
                   </span>
-                  {c.cuota > 0 && <Progress value={Math.min(100, (mes / c.cuota) * 100)} tone={mes / c.cuota >= 0.9 ? "danger" : mes / c.cuota >= 0.75 ? "warning" : "primary"} className="mt-1 h-1.5" aria-label="Cuota usada" />}
+                  {cuota > 0 && (
+                    <>
+                      <Progress value={Math.min(100, (mes / cuota) * 100)} tone={mes / cuota >= 0.9 ? "danger" : mes / cuota >= 0.75 ? "warning" : "primary"} className="mt-1 h-1.5" aria-label="Cuota usada" />
+                      <span className="mt-1 flex items-center justify-between gap-3 text-[12.5px]">
+                        <span className="text-muted-foreground tabular-nums">
+                          {n(mes)} de {n(cuota)}
+                        </span>
+                        <Button variant="ghost" size="sm" className="-mr-2 h-8 rounded-lg text-primary" onClick={() => setRecarga({ comite: c.id })}>
+                          <Coins />
+                          Recargar
+                        </Button>
+                      </span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
           </TabsContent>
         </Tabs>
       </Card>
+
+      <RecargarDialog
+        open={!!recarga}
+        onOpenChange={(o) => !o && setRecarga(null)}
+        comites={recargables}
+        inicial={recarga?.comite}
+        uso={usoMes}
+        alRecargar={(id, cantidad) => setSumado((s) => ({ ...s, [id]: (s[id] ?? 0) + cantidad }))}
+      />
 
       <Sheet open={!!abierta} onOpenChange={(o) => !o && setAbierta(null)}>
         <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[640px]">

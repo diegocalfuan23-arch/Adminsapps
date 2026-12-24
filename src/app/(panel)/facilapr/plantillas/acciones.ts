@@ -47,3 +47,13 @@ export async function plantillasFacilapr(pedido: { crear?: string; nueva?: Nueva
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, datos: { plantillas: r.datos.plantillas, propias: r.datos.propias } };
 }
+
+export type Recarga = { aprId: string; cantidad: number; categoria: "UTILIDAD" | "MARKETING"; cobro: "COMITE" | "CORTESIA" };
+
+/** Suma mensajes automáticos a un comité. El total lo calcula Facilapr y vuelve en la respuesta. */
+export async function recargarMensajes(r: Recarga): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const sesion = await auth.api.getSession({ headers: await headers() });
+  if (!sesion) return { ok: false, error: "Sin sesión." };
+  const res = await llamarFacilapr<{ total: number }>("/api/interno/recargas-whatsapp", r);
+  return res.ok ? { ok: true, total: res.datos.total } : { ok: false, error: res.error };
+}
