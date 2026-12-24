@@ -13,10 +13,13 @@ const buttonVariants = cva("inline-flex shrink-0 items-center justify-center gap
       /** Acción secundaria de la marca: lila suave que se enciende al pasar el mouse. */
       soft: "bg-lav text-primary hover:bg-primary hover:text-white focus-visible:ring-primary/25",
       /** Enlace de acción en pies de tarjeta (sin subrayado, con flecha). */
+      destructive: "bg-[#c8102e] text-white shadow-[0_1px_2px_rgb(200_16_46/0.3),inset_0_1px_0_rgb(255_255_255/0.14)] hover:bg-[#a50d26] focus-visible:ring-[#c8102e]/25",
       linkArrow: "h-auto !px-0 font-semibold text-primary hover:text-deep [&_svg]:transition-transform hover:[&_svg]:-translate-y-0.5 hover:[&_svg]:translate-x-0.5",
     },
     size: {
       default: "h-9 px-4 py-2 has-[>svg]:px-3",
+      sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+      icon: "size-9",
       lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
       /** Botón de panel: 36 px, esquinas de 12 px. */
       panel: "h-9 rounded-xl px-4 text-[13px] font-semibold has-[>svg]:px-3",
